@@ -47,35 +47,29 @@ defmodule Ainalrami.PairingInput do
 
   # ---- text ----------------------------------------------------------------
 
+  # The highest round a list of rounds may name, as `142` and `XXR` have it
+  # (`Ainalrami.Trf`). The list is written out round by round, so without a
+  # limit `1-999999999` in a file of 200 bytes took all the memory there was.
+  @max_round 999
+
   @doc """
   `"3"`, `"3-5"`, `"3-4+7"` as a sorted list of round numbers, or `:error`.
+  A round above 999 is an error.
   """
   def parse_rounds(text) when is_binary(text) do
-    parts = String.split(text, "+")
+    spans = text |> String.split("+") |> Enum.map(&span/1)
 
-    spans =
-      Enum.map(parts, fn part ->
-        case String.split(part, "-") do
-          [n] ->
-            with n when is_integer(n) <- positive(n), do: [n]
-
-          [a, b] ->
-            with a when is_integer(a) <- positive(a),
-                 b when is_integer(b) and b >= a <- positive(b) do
-              Enum.to_list(a..b)
-            else
-              _ -> :error
-            end
-
-          _ ->
-            :error
-        end
-      end)
-
-    if spans == [] or Enum.any?(spans, &(&1 == :error)),
-      do: :error,
-      else: {:ok, spans |> List.flatten() |> Enum.uniq() |> Enum.sort()}
+    if Enum.all?(spans, &match?({:ok, _first, last} when last <= @max_round, &1)),
+      do: {:ok, spans |> Enum.sort() |> write_out(1) |> Enum.concat()},
+      else: :error
   end
+
+  # Each round once, however often the spans (sorted) repeat it: `from` is
+  # the first round not written yet.
+  defp write_out([], _from), do: []
+
+  defp write_out([{:ok, first, last} | spans], from),
+    do: [Enum.to_list(max(first, from)..last//1) | write_out(spans, max(from, last + 1))]
 
   @doc "The inverse of `parse_rounds/1`: `[3, 4, 7]` as `\"3-4+7\"`."
   def format_rounds(rounds) when is_list(rounds) do

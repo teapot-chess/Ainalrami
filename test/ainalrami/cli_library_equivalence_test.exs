@@ -1530,7 +1530,9 @@ defmodule Ainalrami.CLILibraryEquivalenceTest do
               end
 
             assert out =~ word
-            assert length(Regex.scan(~r/^  illegal: /m, out)) == length(result.violations)
+
+            assert length(Regex.scan(~r/^  illegal: /m, out)) ==
+                     length(result.violations) + length(result.bye_violations)
           end
       end
     end

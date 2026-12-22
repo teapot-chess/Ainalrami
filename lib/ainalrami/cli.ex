@@ -1433,7 +1433,10 @@ defmodule Ainalrami.CLI do
           Enum.map_join(result.violations, "", fn v ->
             [a, b] = v.players
             "  illegal: #{a} vs. #{b} - #{violation_words(v.reason, v)}\n"
-          end)
+          end) <>
+            Enum.map_join(result.bye_violations, "", fn %{players: [holder]} = v ->
+              "  illegal: the bye for #{holder} - #{bye_words(v.bye_reason)}\n"
+            end)
 
         verdict =
           case result.verdict do
@@ -2751,6 +2754,11 @@ Round #{round_number} - #{boards} board#{plural(boards)} over " <>
   defp violation_words(:colour, %{colour: colour}), do: "both absolutely due #{colour}"
   defp violation_words(:forbidden, _v), do: "the arbiter forbade this pairing"
   defp violation_words(other, _v), do: to_string(other)
+
+  defp bye_words(:pairing_bye), do: "they already had one"
+  defp bye_words(:forfeit_win), do: "they already won a game without playing"
+  defp bye_words(:full_point_bye), do: "they already had a full-point bye"
+  defp bye_words(:organiser_exclusion), do: "the arbiter excluded them from it"
 
   # `--force=2-9`: two starting ranks joined by a dash.
   defp pair_option(flags, key) do
