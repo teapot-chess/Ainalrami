@@ -288,6 +288,9 @@ defmodule Ainalrami.Trf do
     {"X", :unknown}
   ]
 
+  # The most rounds a file may name; see `round_count!/2` for why.
+  @max_round_count 999
+
   @header_codes %{
     name: "012",
     city: "022",
@@ -1843,7 +1846,12 @@ defmodule Ainalrami.Trf do
   defp round_count_header(rounds, _xxr), do: header(:number_of_rounds, rounds)
 
   defp header(_field, value) when value in [nil, ""], do: nil
-  defp header(field, value), do: String.trim_trailing("#{@header_codes[field]} #{value}")
+
+  # One heading is one line: a line break in a tournament's name would write
+  # a second record, and one that reads as `XXP 1 2` forbids a pair.
+  defp header(field, value),
+    do:
+      String.trim_trailing("#{@header_codes[field]} #{value |> to_string() |> strip_controls()}")
 
   defp round_dates_line(nil), do: nil
   defp round_dates_line([]), do: nil
@@ -1935,7 +1943,7 @@ defmodule Ainalrami.Trf do
   defp team_record_lines(t) do
     colours =
       case t[:board_colours] do
-        seq when is_binary(seq) and seq != "" -> ["352 " <> seq]
+        seq when is_binary(seq) and seq != "" -> ["352 " <> strip_controls(seq)]
         _ -> []
       end
 
@@ -2595,6 +2603,7 @@ defmodule Ainalrami.Trf do
       teams: [],
       accelerations: %{},
       acceleration_ranges: [],
+      written_out: 0,
       byes: [],
       team_byes: []
     }
@@ -2866,7 +2875,7 @@ defmodule Ainalrami.Trf do
   #
   # The key is only added to players that actually have one, so a file with
   # no `XXA` at all parses to the identical map it did before.
-  defp attach_accelerations(%{accelerations: accelerations, acceleration_ranges: ranges} = result) do
+  defp attach_accelerations(%{accelerations: accelerations} = result) do
     # `250` ranges are expanded first, then `XXA` rows are APPENDED to
     # them rather than laid over them.
     #
@@ -2881,7 +2890,12 @@ defmodule Ainalrami.Trf do
     # different bracket from bbpPairings on the same bytes. A file carrying
     # both forms is exotic - `XXA` is JaVaFo's spelling and `250` is
     # bbpPairings' - but "exotic" is not a reason to diverge silently.
-    expanded = Enum.reduce(ranges, %{}, &expand_acceleration_range/2)
+    ranks = Map.new(result.players, &{&1[:rank], true})
+
+    {expanded, _result} =
+      result.acceleration_ranges
+      |> Enum.reverse()
+      |> Enum.reduce({%{}, result}, &expand_acceleration_range(&1, &2, ranks))
 
     merged =
       Map.merge(expanded, accelerations, fn _rank, from_250, from_xxa ->
@@ -2902,36 +2916,59 @@ defmodule Ainalrami.Trf do
 
     result
     |> Map.put(:players, players)
-    |> Map.delete(:accelerations)
-    |> Map.delete(:acceleration_ranges)
+    |> Map.drop([:accelerations, :acceleration_ranges, :written_out])
   end
 
   # One `250` line covers players `first_player..last_player` for rounds
   # `first_round..last_round`, both inclusive. Rounds before the range pay
   # nothing, which is the `accelerations.resize(roundStart)` zero-fill in
-  # `readAccelerations250`.
-  defp expand_acceleration_range({points, first_round, last_round, first, last}, acc) do
-    row = for round <- 1..last_round, do: if(round >= first_round, do: points, else: 0.0)
+  # `readAccelerations250`. A number that is no player in the file has
+  # nobody to give the points to and is passed over, so `1..9999` for
+  # "everybody" costs what the file's own players cost.
+  defp expand_acceleration_range(
+         {points, first_round, last_round, first, last},
+         {rows, acc},
+         ranks
+       ) do
+    named =
+      if last - first < map_size(ranks),
+        do: Enum.filter(first..last, &is_map_key(ranks, &1)),
+        else: ranks |> Map.keys() |> Enum.filter(&(&1 in first..last))
 
-    Enum.reduce(first..last, acc, fn rank, inner ->
-      Map.update(inner, rank, row, &merge_acceleration_rows(&1, row))
-    end)
+    acc = write_out!(acc, length(named) * last_round, "250")
+    lay = &overlay(&1, {first_round, last_round}, points, 0.0)
+    fresh = lay.([])
+    rows = Enum.reduce(named, rows, fn rank, rows -> Map.update(rows, rank, fresh, lay) end)
+
+    {rows, acc}
   end
 
-  # Two ranges can overlap in rounds; the later line wins for the rounds it
-  # names, and anything it does not reach keeps the earlier value.
-  defp merge_acceleration_rows(existing, new) do
-    length = max(length(existing), length(new))
+  # A row of values by round with `value` laid over rounds `first..last`.
+  # Two ranges can overlap; the later line wins for the rounds it names,
+  # anything it does not reach keeps the earlier value, and a round nobody
+  # named is `blank`.
+  defp overlay(row, {first, last}, value, blank) do
+    {before, rest} = Enum.split(row, first - 1)
+    gap = List.duplicate(blank, first - 1 - length(before))
+    before ++ gap ++ List.duplicate(value, last - first + 1) ++ Enum.drop(rest, last - first + 1)
+  end
 
-    for index <- 0..(length - 1)//1 do
-      value = Enum.at(new, index)
+  # How many values a file's ranges may be written out into, all together:
+  # a `250` or an `XXO bye-want 1@1-999` is a few bytes that stand for
+  # thousands of values, and a file with enough of them asked for all the
+  # memory there was. Two million is every round of a 99-round event for
+  # 9,999 players twice over.
+  @max_written_out 2_000_000
 
-      if is_nil(value) or value == 0.0 do
-        Enum.at(existing, index, 0.0)
-      else
-        value
-      end
+  defp write_out!(%{written_out: before} = acc, values, what) do
+    if before + values > @max_written_out do
+      raise ValidationError,
+        message:
+          "#{what}: the ranges in this file stand for more than #{@max_written_out} values - " <>
+            "that is not a tournament"
     end
+
+    %{acc | written_out: before + values}
   end
 
   # `XXR n` is JaVaFo's own extension for the number of rounds, and it is
@@ -2984,7 +3021,6 @@ defmodule Ainalrami.Trf do
   # `-g --rounds=0` writes it, for a roster nobody has paired yet. 999 is a
   # double round robin of 500 players, which is further than anyone has
   # needed to go.
-  @max_round_count 999
 
   defp round_count!(rounds, _line) when rounds in 0..@max_round_count, do: rounds
 
@@ -3241,19 +3277,22 @@ defmodule Ainalrami.Trf do
           raise ValidationError, message: "XXO does not have #{inspect(keyword)}: #{line}"
         end
 
-        entries =
+        {entries, acc} =
           text
           |> String.split([" ", "\t"], trim: true)
-          |> Enum.map(fn token ->
+          |> Enum.map_reduce(acc, fn token, acc ->
             case Ainalrami.PairingInput.parse_ranked(token) do
+              {:ok, rank, :all} ->
+                {{rank, :all}, acc}
+
               {:ok, rank, rounds} ->
-                {rank, rounds}
+                {{rank, rounds}, write_out!(acc, length(rounds), "XXO #{keyword}")}
 
               :error ->
                 raise ValidationError,
                   message:
                     "XXO #{keyword} takes starting ranks, each optionally with @ROUNDS " <>
-                      "(e.g. 12@3-4+7): #{line}"
+                      "(e.g. 12@3-4+7) up to round #{@max_round_count}: #{line}"
             end
           end)
 
@@ -3461,6 +3500,7 @@ defmodule Ainalrami.Trf do
 
     first_round = positive_field!(line, {15, 18}, line, "250", "first round number")
     last_round = positive_field!(line, {19, 22}, line, "250", "last round number")
+    round_in_250!(last_round, line)
     first_team = positive_field!(line, {23, 27}, line, "250", "first team number")
     last_team = positive_field!(line, {28, 32}, line, "250", "last team number")
 
@@ -3468,21 +3508,27 @@ defmodule Ainalrami.Trf do
       raise ValidationError, message: "250 line has an inverted range: #{line}"
     end
 
+    # Every number in the range, in the file as a team or not: the highest
+    # is how a reader learns where Group A ends (docs/team-baku.md).
+    acc = write_out!(acc, (last_team - first_team + 1) * last_round, "250")
+    rounds = {first_round, last_round}
+    fresh = overlay([], rounds, {mp, gp}, {0.0, 0.0})
+
     table =
       Enum.reduce(first_team..last_team, acc.tournament[:team_accelerations] || %{}, fn tpn,
                                                                                         table ->
-        row = Map.get(table, tpn, [])
-        width = max(length(row), last_round)
-
-        row =
-          for r <- 1..width do
-            if r in first_round..last_round, do: {mp, gp}, else: Enum.at(row, r - 1, {0.0, 0.0})
-          end
-
-        Map.put(table, tpn, row)
+        Map.update(table, tpn, fresh, &overlay(&1, rounds, {mp, gp}, {0.0, 0.0}))
       end)
 
     put_in(acc.tournament[:team_accelerations], table)
+  end
+
+  defp round_in_250!(round, _line) when round <= @max_round_count, do: :ok
+
+  defp round_in_250!(round, line) do
+    raise ValidationError,
+      message:
+        "250: round #{round} is past #{@max_round_count}, the last this engine reads: #{line}"
   end
 
   defp parse_250(acc, line) do
@@ -3513,6 +3559,7 @@ defmodule Ainalrami.Trf do
 
     first_round = positive_field!(line, {15, 18}, line, "250", "first round number")
     last_round = positive_field!(line, {19, 22}, line, "250", "last round number")
+    round_in_250!(last_round, line)
     first_player = positive_field!(line, {23, 27}, line, "250", "first player starting rank")
     last_player = positive_field!(line, {28, 32}, line, "250", "last player starting rank")
 
@@ -3520,9 +3567,10 @@ defmodule Ainalrami.Trf do
       raise ValidationError, message: "250 line has an inverted range: #{line}"
     end
 
+    # Prepended, and reversed in `attach_accelerations/1`.
     update_in(
       acc.acceleration_ranges,
-      &(&1 ++ [{points, first_round, last_round, first_player, last_player}])
+      &[{points, first_round, last_round, first_player, last_player} | &1]
     )
   end
 
@@ -4517,11 +4565,16 @@ defmodule Ainalrami.Trf do
     }
   end
 
-  defp parse_round_dates(line, round \\ 1, acc \\ []) do
+  # A round without a date is `nil` and the ones after it still count, up to
+  # the last thing written on the line: the writer leaves such a round's
+  # columns empty.
+  defp parse_round_dates(line), do: line |> String.trim_trailing() |> parse_round_dates(1, [])
+
+  defp parse_round_dates(line, round, acc) do
     cols = round_date_cols(round)
     {start, _} = cols
 
-    if byte_size(line) < start or read(line, cols) == "" do
+    if byte_size(line) < start do
       Enum.reverse(acc)
     else
       date =

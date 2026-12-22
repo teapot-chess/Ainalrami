@@ -160,8 +160,8 @@ defmodule Ainalrami.Alternatives do
   # the whole difference being that the alternative's floater met a player
   # who had already had a bye. The window sums were equal, the search had
   # tied them - and a page reported that the engine would have preferred
-  # the alternative to its own round. C.2 itself is held by `violations/1`,
-  # C.5 by the edge count; the comparison starts at C6.
+  # the alternative to its own round. C.2 itself is held by
+  # `bye_violations/3`, C.5 by the edge count; the comparison starts at C6.
   defp criterial?("C2/" <> _completion), do: false
   defp criterial?(_label), do: true
 
@@ -183,6 +183,10 @@ defmodule Ainalrami.Alternatives do
   pair lands inside exactly one bracket of the reconstruction (a floater is
   a member of the bracket it floats into), so a bracket's `exclusions`
   cover every pair it keeps.
+
+  Pairs only. The one absolute rule that is not about a pair, C.2 on the
+  pairing-allocated bye, is `bye_violations/3`'s: a round is legal when
+  both are empty.
   """
   def violations(report) do
     Enum.flat_map(report, fn bracket ->
@@ -195,11 +199,36 @@ defmodule Ainalrami.Alternatives do
   end
 
   @doc """
+  The pairing-allocated byes in `pairs` that their holder may not have:
+  `[%{players: [rank], reason: :bye, bye_reason: reason}]`, empty when the
+  bye is allowed or there is none.
+
+  `bye_reason` is `Ainalrami.Pairing.bye_eligibility/2`'s: C.2's own
+  (`:pairing_bye`, `:forfeit_win`, `:full_point_bye`), or
+  `:organiser_exclusion` for a player in `:bye_exclusions`, a rule of the
+  arbiter's just as a forbidden pair is. A bye that only goes against
+  somebody's bye PREFERENCE breaks no rule and is not listed.
+
+  Kept apart from `violations/1` because that lists pairs and its callers
+  take two players from every entry.
+  """
+  def bye_violations(players, pairs, opts \\ []),
+    do: forbidden_byes(pairs, Pairing.bye_eligibility(players, opts))
+
+  defp forbidden_byes(pairs, reasons) do
+    for {holder, nil} <- pairs, reason = reasons[holder], reason != :bye_preference do
+      %{players: [holder], reason: :bye, bye_reason: reason}
+    end
+  end
+
+  @doc """
   Judges a complete alternative pairing against the one that was played.
 
-  Returns `%{verdict:, violations:, report:}` - `compare/2`'s verdict, the
-  alternative's absolute-rule violations, and its full `explain_round/3`
-  report for a caller that wants to show the bracket it changed.
+  Returns `%{verdict:, violations:, bye_violations:, report:}` -
+  `compare/2`'s verdict, the alternative's forbidden pairs
+  (`violations/1`) and forbidden bye (`bye_violations/3`), and its full
+  `explain_round/3` report for a caller that wants to show the bracket it
+  changed. The alternative is legal when both lists are empty.
   """
   def judge(players, actual_pairs, alternative_pairs, opts \\ []) do
     # Both reports are of the same round under the same options, so the
@@ -211,6 +240,7 @@ defmodule Ainalrami.Alternatives do
     %{
       verdict: compare(actual, alternative),
       violations: violations(alternative),
+      bye_violations: bye_violations(players, alternative_pairs, opts),
       report: alternative
     }
   end
@@ -744,7 +774,8 @@ defmodule Ainalrami.Alternatives do
   best round, and usually the one that moves the most people. `options` are
   the small fixes: the stranded opponent takes the bye, or plays the bye
   holder, or takes over one board whose displaced player then takes the
-  bye or the bye holder. Each is legal (illegal ones are dropped), lists
+  bye or the bye holder. Each is legal (one with a forbidden pair, or with
+  the bye for a player who may not have it, is dropped), lists
   exactly who else is affected, and carries its verdict against the full
   repair - `:same` means the small fix IS the best round. Sorted by how
   many people it touches, then by that verdict.
@@ -768,9 +799,13 @@ defmodule Ainalrami.Alternatives do
         context = Pairing.explain_context(players, quiet(opts), full_pairs)
         full = Pairing.explain_pairs(context, full_pairs)
         holder = bye_holder(remaining)
+        reasons = Pairing.bye_eligibility(players, opts)
 
         options =
           (small_fixes(remaining, opponent, holder) ++ board_fixes(remaining, opponent, holder))
+          |> Enum.filter(fn {candidate, _affected} ->
+            forbidden_byes(candidate, reasons) == []
+          end)
           |> Enum.flat_map(fn {candidate, affected} ->
             for coloured <- colour_variants(candidate, remaining),
                 report = Pairing.explain_pairs(context, coloured),

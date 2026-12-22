@@ -40,8 +40,10 @@ defmodule Ainalrami.EventFormat do
   and byes are all the group's own. The groups are paired in the order
   given and their boards follow one another in that order; players named
   in no group make a last group of their own. A group with one player in
-  the round gives them the pairing-allocated bye without a pairing, and a
-  group with nobody in the round gives nothing - both as OpenPairings does.
+  the round gives them the pairing-allocated bye, or, when C2 or a bye
+  exclusion rules them out of it, has no legal pairing
+  (`Ainalrami.Pairing.NoValidPairingError`); a group with nobody in the
+  round gives nothing - all as OpenPairings does.
   Every option applies to every group: forbidden and soft pairs across two
   groups never meet anyway, and a bye exclusion or preference for a player
   not in the group's round is ignored by the engine.
@@ -229,10 +231,7 @@ defmodule Ainalrami.EventFormat do
   defp by_groups(players, groups, opts) do
     players
     |> group_fields(groups)
-    |> Enum.flat_map(fn
-      {[only], _field} -> [{only, nil}]
-      {_ranks, field} -> Pairing.pair_next_round(field, opts)
-    end)
+    |> Enum.flat_map(fn {_ranks, field} -> Pairing.pair_next_round(field, opts) end)
   end
 
   defp active?(player, played), do: length(player.games) <= played

@@ -643,6 +643,7 @@ defmodule Ainalrami.Tiebreaks.Team do
   def working(%__MODULE__{} = t, codes) do
     with {:ok, parsed} <- Code.parse_list(codes),
          :ok <- usable(parsed, t) do
+      t = primary_from_list(t, parsed)
       views = views(t)
 
       {:ok,
