@@ -64,7 +64,7 @@ invisible to any corpus this generator can produce and a third had been
 breaking a matcher invariant 734 times per 800 tournaments while agreeing
 with the reference on every one of them.
 
-## [Unreleased]
+## [0.62.0] - 2026-12-22
 
 - [Fix] **"N did not turn up" no longer offers a second bye.** `Alternatives.no_show/4` (`-x --absent=N`) checked its fixes for forbidden pairs and never for C.2, so it could hand the bye to a player who had already had one, or had won by forfeit, or whom the organiser had excluded. In 480 no-shows over generated events with byes and forfeits, 61 had such a fix at the top of the list. Those fixes are now left out; the list can be empty, and pairing the round again is then the only way.
 - [Fix] **`Alternatives.judge/4` says when the bye is not allowed.** A new key, `bye_violations` (`[%{players: [rank], reason: :bye, bye_reason: reason}]`), and `Alternatives.bye_violations/3` for a caller with only the pairs; `-x --judge` prints `illegal: the bye for 7 - they already had one`. `violations` still holds pairs only, so a caller that takes two players from every entry goes on working.
@@ -74,6 +74,7 @@ with the reference on every one of them.
 - [Fix] **An undated round in `132` no longer hides the dates after it.** The reader stopped at the first empty date; it now reads to the end of the line and gives `nil` for a round without one. Empty dates at the end are still left off.
 - [Fix] **`Tiebreaks.Team.working/2` uses the primary score of the list it is given**, as `compute/2` does. With `GPTS` in front of `MPTS` the parts shown did not add up to the value next to them.
 - [Verified] **Same pairings.** Apart from the group of one above, nothing that decides a pairing was touched: 13,200 generated tournaments are byte for byte 0.61.1's. `tools/cli_golden.exs` differs in 35 of its 2,747 runs, all of them `--absent`: 57 suggestions gone, each a forbidden bye, and 24 legal ones in their place. 12 of the 14 new tests fail on 0.61.1; the other two guard what was meant to stay. `tools/perf_diff.exs` will call every `other` fingerprint different, because `judge/4` returns one key more.
+- [Verified] **Against bbpPairings 6.0.0 and JaVaFo 2.2.** On new seeds, 47,250 tournaments of 4 to 250 players over ten axes (round counts 1 to 20, byes, forfeits, withdrawals, forbidden pairs, acceleration, rating shapes, all of them at once): 308,867 rounds and 2,743,256 pairings are bbpPairings', colours included. 14,227 positions of small fields that bbpPairings refused were refused here too. The five JaVaFo axes of [docs/validation.md](docs/validation.md#the-references) give the same figures as on 2026-08-26: 100.00%, 98.82%, 91.22%, 89.60% and 83.68% of rounds. Two runs of the bbpPairings harness at once need a `TMPDIR` each: they name their temporary folders alike, and read each other's answers.
 
 ## [0.61.1] - 2026-11-25
 
