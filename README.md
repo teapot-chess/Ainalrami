@@ -41,7 +41,7 @@ the engine now conforms. Both are documented rather than hidden - see
 If you downloaded `ainalrami` from a release (see [Install](#install)),
 skip to the first command below. To build the tool yourself you need Erlang/OTP and Elixir. The project requires
 Elixir `~> 1.17` (`mix.exs`); CI builds and tests on Elixir 1.20 with
-OTP 29.0 (`.github/workflows/elixir.yml`). To run the built file you need
+OTP 29.2 (`.github/workflows/elixir.yml`). To run the built file you need
 only Erlang/OTP; Elixir is not needed.
 
 Build it from the project folder:
