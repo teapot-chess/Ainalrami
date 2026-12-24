@@ -42,7 +42,7 @@ jobs:
       uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
       with:
         elixir-version: '1.20' # [Required] Define the Elixir version
-        otp-version: '29.0'    # [Required] Define the Erlang/OTP version
+        otp-version: '29.2'    # [Required] Define the Erlang/OTP version
 
     - name: Restore build cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -111,7 +111,7 @@ jobs:
       uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
       with:
         elixir-version: '1.20'
-        otp-version: '29.0'
+        otp-version: '29.2'
 
     - name: Restore build cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -154,7 +154,7 @@ jobs:
       uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
       with:
         elixir-version: '1.20'
-        otp-version: '29.0'
+        otp-version: '29.2'
 
     - name: Restore build cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
