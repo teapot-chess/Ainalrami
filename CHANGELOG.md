@@ -64,6 +64,14 @@ invisible to any corpus this generator can produce and a third had been
 breaking a matcher invariant 734 times per 800 tournaments while agreeing
 with the reference on every one of them.
 
+## [Unreleased]
+
+- [Verified] **Team Baku: two readings are now confirmed by the SPP.** The
+  virtual points count wherever the pairing reads a score, floaters and first
+  team included, and they are match points only. The engine already did both,
+  so the only thing that changed is `docs/team-baku.md`, which no longer has to
+  hedge about them.
+
 ## [0.62.0] - 2026-12-22
 
 - [Fix] **"N did not turn up" no longer offers a second bye.** `Alternatives.no_show/4` (`-x --absent=N`) checked its fixes for forbidden pairs and never for C.2, so it could hand the bye to a player who had already had one, or had won by forfeit, or whom the organiser had excluded. In 480 no-shows over generated events with byes and forfeits, 61 had such a fix at the top of the list. Those fixes are now left out; the list can be empty, and pairing the round again is then the only way.

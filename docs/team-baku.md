@@ -3,8 +3,11 @@
 What FIDE says about accelerating a team Swiss, what it leaves to the
 reader, and which reading this engine implements. Written 2026-11-12,
 before OpenPairings offered the option. Every point below is marked
-**FIDE** (the text says so) or **reading** (our transposition; FIDE does
-not say it in so many words).
+**FIDE** (the text says so), **reading** (our transposition; FIDE does
+not say it in so many words) or **confirmed** (a reading that the SPP,
+FIDE's pairings and programs commission, confirmed in December 2026; the
+text itself is unchanged). Nothing in the engine changed: it already
+paired this way.
 
 ## Sources
 
@@ -69,7 +72,7 @@ not say it in so many words).
   that. **Reading** of 1.3 for teams, the same as the individual engine's
   (`baku_group_a_last` in OpenPairings).
 - **Virtual points are match points only; no virtual game points.
-  Reading.** C.04.7 adds virtual points to the "standings points", which
+  Confirmed.** C.04.7 adds virtual points to the "standings points", which
   for a team event is the primary score; Example 2 gives matchpoints and
   nothing else. So the secondary score (game points), which C.04.6 4.2.2
   uses to choose the first team, gets nothing.
@@ -78,7 +81,9 @@ not say it in so many words).
   scale satisfying 1.1, e.g. 4/2/0, our **reading** of 1.4's "points for a
   win".
 - **"Wherever the pairing reads a score" means everywhere in C.04.6.
-  Reading.** C.04.7 1.5 names scoregroups, their internal order and board
+  Confirmed**: the pairing score of 1.5 stands in the whole pairing
+  process, floaters and first team included. C.04.7 1.5 names
+  scoregroups, their internal order and board
   order. C.04.6 also reads the score in 3.4.2 (the bye: "lowest score"),
   3.5 (upfloater score profiles, [C5]/[C6]), 1.5/[C7]/[C10] (floaters:
   "a different score"), 2.3.2 (score differences), and 4.2.1 (the first
@@ -86,7 +91,7 @@ not say it in so many words).
   alternative - pairing score for the brackets, real score for the rest -
   would let a team float in a bracket it was not put in.
 - **Floaters are judged on the pairing scores of the round they played
-  in. Reading**, following from the line above: a Group A team on 0 + 2
+  in. Confirmed**, with the line above: a Group A team on 0 + 2
   that met a Group B team on 2 + 0 did not float.
 - **Tie-breaks and standings never see virtual points. Reading**, but an
   easy one: C.04.7 calls them virtual and defines them for the pairing
@@ -128,10 +133,12 @@ not say it in so many words).
   virtual points (only when non-zero), and the checker adds them to the
   score it weighs.
 
-## Worth asking the SPP
+## Asked, and still worth asking
 
 1. Is TRF-2026's 250 example meant to have the values in the match-points
-   column?
+   column? **Open.**
 2. Does C.04.7 1.5's pairing score also stand in C.04.6 3.4.2, 1.5
    (floaters) and 4.2.1, or only in the three places 1.5 names?
+   **Confirmed**, December 2026: in the whole pairing process.
 3. Do Group A teams get virtual game points too (affecting 4.2.2)?
+   **Confirmed**, December 2026: no, match points only.
