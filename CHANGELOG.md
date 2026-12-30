@@ -66,6 +66,7 @@ with the reference on every one of them.
 
 ## [Unreleased]
 
+- [Change] **The README no longer says beta.** After five billion pairings compared, the word was the least accurate thing in the file. Stable for the FIDE Dutch system; team Swiss, Dubov and Burstein are complete with less outside proof, Lim is a documented reading, and none of it is endorsed by FIDE. No engine code changed.
 - [Verified] **Team Baku: two readings are now confirmed by the SPP.** The
   virtual points count wherever the pairing reads a score, floaters and first
   team included, and they are match points only. The engine already did both,
