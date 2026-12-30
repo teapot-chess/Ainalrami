@@ -22,7 +22,11 @@ as a documented reading, the Lim system (C.04.4.3), all 2026 editions, and
 computes the
 FIDE tie-breaks (C.07, effective 1 March 2026), individual and team.
 
-**Status: beta.** The engine is functionally complete and reproduces
+**Status: stable for the FIDE Dutch system.** Team Swiss, Dubov and Burstein
+are complete, but have less outside proof. Lim is a documented reading. Not
+endorsed by FIDE.
+
+The Dutch engine reproduces
 bbpPairings 6.0.0 across more than 5 billion compared pairings (2.5 billion in six
 separate corpora, then 4.6 billion more in the ten-day run of 2026-11-02; every difference
 found was a bbpPairings defect), which between them vary every input
